@@ -38,13 +38,13 @@ SESSION_MAX = 300
 MAX_ENTRIES_PER_DAY = 8
 ROOT_EMAIL = os.environ.get("GDD_ROOT_EMAIL", "admin").strip() or "admin"  # the single built-in Admin; every other is_admin account is a Coordinator
 PROGRAM_START = date(2026, 11, 1)  # nothing can be logged before this, for any member
+PROGRAM_END = date(2026, 11, 30)  # last day of the November challenge (used by the "November" leaderboard view)
 LOG_BACK_DAYS = 4     # calendar days before today that members may still log directly (also the fine grace after Sunday)
 REQUEST_REASON_MAX = 200 # why an entry outside the open logging window is late
 WEEK_GOAL = 5         # days (any of Mon-Sun) that make a "perfect week" (celebrated)
 FINE_PER_WEEK = 50    # rupees, when done days < MIN_DAYS minus excused days in a Mon-Sun week
 MIN_DAYS = 3
 SESSION_DAYS = 14
-HISTORY_WEEKS = 5
 EXEMPT_REASONS = ["Illness or injury", "Approved leave", "Official travel / site work",
                   "Family emergency", "Medical advice", "Other"]
 EXEMPT_OTHER_MAX = 120  # free-text detail when the reason is "Other"; stored as "Other: <detail>"
@@ -351,12 +351,15 @@ def me_handler(conn, req, user):
     entries = [entry_dict(r) for r in conn.execute(
         "SELECT * FROM logs WHERE user_id=? AND log_date=? ORDER BY id", (user["id"], t.isoformat()))]
     weeks = []
-    for k in range(1, HISTORY_WEEKS + 1):
-        days = week_days(s["this_monday"] - timedelta(days=7 * k), s["day_min"], s["exempt"], t, s["joined"])
+    monday = s["this_monday"] - timedelta(days=7)
+    while monday >= monday_of(PROGRAM_START):  # every previous week back to the one holding the programme start
+        days = week_days(monday, s["day_min"], s["exempt"], t, s["joined"])
         weeks.append({"start": days[0]["date"], "days": days,
                       "done": sum(1 for d in days if d["status"] == "done")})
-    recent = [entry_dict(r) for r in conn.execute(
-        "SELECT * FROM logs WHERE user_id=? ORDER BY log_date DESC, id DESC LIMIT 10", (user["id"],))]
+        monday -= timedelta(days=7)
+    recent = [entry_dict(r) for r in conn.execute(  # all entries since the programme start (logs can't predate it)
+        "SELECT * FROM logs WHERE user_id=? AND log_date>=? ORDER BY log_date DESC, id DESC",
+        (user["id"], PROGRAM_START.isoformat()))]
     requests = [request_dict(r) for r in conn.execute(
         "SELECT * FROM log_requests WHERE user_id=? AND (status='pending' OR decided_at>=?) ORDER BY id DESC",
         (user["id"], (t - timedelta(days=14)).isoformat()))]
@@ -591,17 +594,30 @@ def participants(conn):
 
 def leaderboard_handler(conn, req, user):
     """Aggregates only; a member's current-week activities come from leaderboard_week_handler."""
-    period = "month" if req.qv("period") == "month" else "week"
+    period = req.qv("period")
+    period = period if period in ("month", "november") else "week"
     t = today()
-    start = t.replace(day=1) if period == "month" else monday_of(t)
+    if period == "november":  # the finished programme month: fixed window, streak/weeks as at its last day
+        start, end = PROGRAM_START, PROGRAM_END
+    else:
+        start, end = (t.replace(day=1) if period == "month" else monday_of(t)), t
     rows = []
     for u in participants(conn):
         s = user_summary(conn, u)
+        if period == "november":
+            qual = {d for d in s["qualified"] if d <= end}
+            streak = streaks(qual, s["exempt"], end + timedelta(days=1))[0]  # end+1 is "pending", so end itself counts strictly
+            weeks = {}
+            for d in qual:
+                weeks[monday_of(d)] = weeks.get(monday_of(d), 0) + 1
+            perfect = sum(1 for n in weeks.values() if n >= WEEK_GOAL)
+        else:
+            streak, perfect = s["stats"]["current_streak"], s["stats"]["perfect_weeks"]
         rows.append({
             "id": u["id"], "name": u["name"], "me": u["id"] == user["id"],
-            "days": sum(1 for d in s["qualified"] if start <= d <= t),
-            "minutes": sum(m for d, m in s["day_min"].items() if start <= d <= t),
-            "streak": s["stats"]["current_streak"], "perfect_weeks": s["stats"]["perfect_weeks"],
+            "days": sum(1 for d in s["qualified"] if start <= d <= end),
+            "minutes": sum(m for d, m in s["day_min"].items() if start <= d <= end),
+            "streak": streak, "perfect_weeks": perfect,
             "week": [x["status"] for x in s["week"]],
         })
     for r in rows:

@@ -341,12 +341,13 @@ function boardView() {
     <div class="row spread"><h2>Rankings</h2>
       <div class="chips" role="group" aria-label="Period">
         <button class="chip" data-action="period" data-p="week" aria-pressed="${week}">This week</button>
-        <button class="chip" data-action="period" data-p="month" aria-pressed="${!week}">This month</button></div></div>
-    <p class="hint">Score = current streak days × 2 h (120 min) + time logged since ${fmtDate(b.since, { day: "numeric", month: "short" })}, in minutes. Streak counts most, but extra time can close a streak gap. The month view helps pick the Fitness Champion of the Month.</p>
+        <button class="chip" data-action="period" data-p="month" aria-pressed="${b.period === "month"}">This month</button>
+        <button class="chip" data-action="period" data-p="november" aria-pressed="${b.period === "november"}">November</button></div></div>
+    <p class="hint">Score = ${b.period === "november" ? "streak days at 30 Nov" : "current streak days"} × 2 h (120 min) + time logged since ${fmtDate(b.since, { day: "numeric", month: "short" })}, in minutes. Streak counts most, but extra time can close a streak gap. The month view helps pick the Fitness Champion of the Month.</p>
     <div class="table-wrap"><table><thead><tr><th>#</th><th>Member</th><th>${week ? "This week" : "Goal days"}</th><th>Time</th><th>Streak</th><th>Perfect weeks</th><th>Score</th></tr></thead>
     <tbody>${rows || '<tr><td colspan="7" class="muted">No members yet.</td></tr>'}</tbody></table></div></section></main>`, {
     eyebrow: "Leaderboard",
-    title: week ? "This week's standings" : "This month's standings",
+    title: week ? "This week's standings" : b.period === "november" ? "November standings" : "This month's standings",
     sub: "Click a member's name to see the activities they logged this week.",
   });
 }

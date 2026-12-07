@@ -39,7 +39,7 @@ MAX_ENTRIES_PER_DAY = 8
 ROOT_EMAIL = os.environ.get("GDD_ROOT_EMAIL", "admin").strip() or "admin"  # the single built-in Admin; every other is_admin account is a Coordinator
 PROGRAM_START = date(2026, 11, 1)  # nothing can be logged before this, for any member
 PROGRAM_END = date(2026, 11, 30)  # last day of the November challenge (used by the "November" leaderboard view)
-LOG_BACK_DAYS = 4     # calendar days before today that members may still log directly (also the fine grace after Sunday)
+LOG_BACK_DAYS = 4    # calendar days before today that members may still log directly (also the fine grace after Sunday)
 REQUEST_REASON_MAX = 200 # why an entry outside the open logging window is late
 WEEK_GOAL = 5         # days (any of Mon-Sun) that make a "perfect week" (celebrated)
 FINE_PER_WEEK = 50    # rupees, when done days < MIN_DAYS minus excused days in a Mon-Sun week
@@ -394,6 +394,8 @@ def add_log_handler(conn, req, user):
         raise ApiError(400, "You can't log a future date.")
     if d < PROGRAM_START:
         raise ApiError(400, "The programme started on %s; earlier dates can't be logged." % PROGRAM_START.strftime("%d %b"))
+    if d > PROGRAM_END:
+        raise ApiError(400, "The challenge has ended. Only logs up to %s are accepted." % PROGRAM_END.strftime("%d %b"))
     activity = str(b.get("activity", ""))
     if activity == OTHER_ACTIVITY:
         other = " ".join(str(b.get("other", "")).split())

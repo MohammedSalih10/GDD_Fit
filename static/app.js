@@ -339,7 +339,8 @@ function boardView() {
       <td>${fmtMins(r.minutes)}</td><td>🔥 ${r.streak}</td><td>🏆 ${r.perfect_weeks}</td><td><strong>${r.score}</strong></td></tr>`).join("");
   return shell(`<main class="page single"><section class="card" aria-label="Leaderboard">
     <div class="row spread"><h2>Rankings</h2>
-      <div class="chips" role="group" aria-label="Period">
+      ${state.me.user.is_admin ? '<button class="btn ghost small no-print" data-action="print-board">🖨 Print leaderboard</button>' : ""}
+      <div class="chips no-print" role="group" aria-label="Period">
         <button class="chip" data-action="period" data-p="week" aria-pressed="${week}">This week</button>
         <button class="chip" data-action="period" data-p="month" aria-pressed="${b.period === "month"}">This month</button>
         <button class="chip" data-action="period" data-p="november" aria-pressed="${b.period === "november"}">November</button></div></div>
@@ -714,6 +715,7 @@ document.addEventListener("click", async (e) => {
       state.view = d.view;
       await refresh();
     }
+    else if (a === "print-board") window.print();
     else if (a === "period") { state.boardPeriod = d.p; await refresh(); }
     else if (a === "logout") await signOut();
     else if (a === "signout") { closeModal(); await signOut(); }
